@@ -1,0 +1,62 @@
+name: security
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install semgrep bandit pip-audit
+
+      - name: Test custom rules
+        run: semgrep --test rules/
+
+      - name: Semgrep
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          semgrep scan --config rules/ --config p/python --config p/javascript \
+            --error --metrics=off ${BASE:+--baseline-commit $BASE} app/ static/
+
+      - name: Bandit (high only)
+        if: ${{ !cancelled() }}
+        run: bandit -r app/ -lll
+
+      - name: Dependencies
+        if: ${{ !cancelled() }}
+        run: pip-audit -r requirements.txt
+
+      - name: Secrets
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            git /repo --redact
+
+  snyk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt && npm install -g snyk
+      - name: Snyk
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          snyk test --file=requirements.txt --package-manager=pip --severity-threshold=high
+          snyk code test --severity-threshold=high
