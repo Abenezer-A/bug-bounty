@@ -1,0 +1,20 @@
+rules:
+  # TLS certificate verification must stay enabled for every outbound HTTP client.
+  - id: bountyradar-tls-verify-disabled
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Certificate verification is disabled (verify=False). Remove the flag so
+      TLS certificates are validated; scraped HTTPS endpoints must be trusted.
+    pattern: $CLIENT(..., verify=False, ...)
+
+  # Never invoke a shell with untrusted input.
+  - id: bountyradar-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess is called with shell=True. Pass an argv list with shell=False
+      to avoid command injection through scraped content.
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+      - pattern-not: subprocess.$FUNC(..., shell=False, ...)
