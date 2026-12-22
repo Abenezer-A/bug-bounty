@@ -56,7 +56,7 @@ jobs:
       - run: pip install -r requirements.txt && npm install -g snyk
       - name: Snyk
         env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+          SNYK_TOKEN: ${{ secrets.SNYK }}
         run: |
           snyk test --file=requirements.txt --package-manager=pip --severity-threshold=high
           snyk code test --severity-threshold=high
