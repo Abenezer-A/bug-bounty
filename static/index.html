@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BountyRadar - Global Bug Bounty Aggregator & Intelligence</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              900: '#090d16',
+              800: '#0f172a',
+              700: '#1e293b',
+              600: '#334155',
+              accent: '#38bdf8',
+              glow: 'rgba(56, 189, 248, 0.4)'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Lucide icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body class="bg-cyber-900 text-slate-100 flex flex-col min-h-screen">
+
+  <!-- Header / Navigation -->
+  <header class="border-b border-white/10 glass-panel sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 text-lg shadow-sm">
+          <i class="fa-solid fa-radar fa-spin-pulse"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-sky-400 via-teal-300 to-indigo-400 bg-clip-text text-transparent">BountyRadar</span>
+            <span class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">v1.0</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Automated Bug Bounty Scraper & Intelligence Hub</p>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Live Scrape Status Indicator -->
+        <div id="scrape-status-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/80 border border-white/10 text-slate-300">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="status-text">Idle</span>
+        </div>
+
+        <!-- Google Dork & Harvester Button -->
+        <button onclick="openDorkModal()" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 flex items-center gap-2 transition active:scale-95 shadow-sm">
+          <i class="fa-solid fa-crosshairs text-purple-400"></i>
+          <span class="hidden sm:inline">Google Dork Hub</span>
+        </button>
+
+        <!-- Sync Button -->
+        <button id="btn-sync" onclick="triggerScrape()" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-lg shadow-sky-500/20 flex items-center gap-2 transition active:scale-95">
+          <i id="sync-icon" class="fa-solid fa-arrows-rotate"></i>
+          <span id="sync-btn-text">Scrape Now</span>
+        </button>
+
+        <!-- Recon Export Button -->
+        <button onclick="openExportModal()" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 flex items-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-file-export text-teal-400"></i>
+          <span class="hidden sm:inline">Export Scope</span>
+        </button>
+
+        <!-- API Docs link -->
+        <a href="/docs" target="_blank" class="p-2 rounded-lg bg-slate-800/60 hover:bg-slate-700/60 border border-white/10 text-slate-300 hover:text-white transition" title="Swagger API Docs">
+          <i class="fa-solid fa-book-open"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Sync progress banner (visible when active) -->
+    <div id="sync-banner" class="hidden glass-panel border border-sky-500/40 rounded-xl p-4 flex items-center justify-between bg-sky-950/20 shadow-lg">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-circle-notch fa-spin text-sky-400 text-xl"></i>
+        <div>
+          <h4 class="text-sm font-semibold text-white" id="banner-title">Scraper active...</h4>
+          <p class="text-xs text-sky-300" id="banner-desc">Harvesting latest bounty programs & scope targets.</p>
+        </div>
+      </div>
+      <div class="w-32 bg-slate-800 rounded-full h-2 border border-white/10 overflow-hidden">
+        <div id="banner-progress-bar" class="bg-sky-400 h-full w-1/4 transition-all duration-300"></div>
+      </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <!-- Total Programs -->
+      <div class="glass-panel p-4 rounded-xl border border-white/10 card-hover">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>Programs</span>
+          <i class="fa-solid fa-shield-halved text-sky-400"></i>
+        </div>
+        <div class="mt-2 text-2xl font-bold text-white" id="stat-total-programs">-</div>
+        <div class="mt-1 text-[11px] text-slate-400">Total tracked targets</div>
+      </div>
+
+      <!-- Paid Bounties -->
+      <div class="glass-panel p-4 rounded-xl border border-white/10 card-hover">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>Paid Bounties</span>
+          <i class="fa-solid fa-sack-dollar text-emerald-400"></i>
+        </div>
+        <div class="mt-2 text-2xl font-bold text-emerald-400" id="stat-paid-bounties">-</div>
+        <div class="mt-1 text-[11px] text-slate-400">Cash rewards offered</div>
+      </div>
+
+      <!-- VDP Only -->
+      <div class="glass-panel p-4 rounded-xl border border-white/10 card-hover">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>VDP Programs</span>
+          <i class="fa-solid fa-medal text-amber-400"></i>
+        </div>
+        <div class="mt-2 text-2xl font-bold text-amber-400" id="stat-vdp-programs">-</div>
+        <div class="mt-1 text-[11px] text-slate-400">Hall of fame & swag</div>
+      </div>
+
+      <!-- In-Scope Assets -->
+      <div class="glass-panel p-4 rounded-xl border border-white/10 card-hover">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>In-Scope Assets</span>
+          <i class="fa-solid fa-bullseye text-purple-400"></i>
+        </div>
+        <div class="mt-2 text-2xl font-bold text-purple-400" id="stat-total-assets">-</div>
+        <div class="mt-1 text-[11px] text-slate-400">Verified targets</div>
+      </div>
+
+      <!-- Wildcard Targets -->
+      <div class="glass-panel p-4 rounded-xl border border-white/10 card-hover col-span-2 sm:col-span-1">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>Wildcards (*.domain)</span>
+          <i class="fa-solid fa-asterisk text-cyan-400"></i>
+        </div>
+        <div class="mt-2 text-2xl font-bold text-cyan-400" id="stat-wildcards">-</div>
+        <div class="mt-1 text-[11px] text-slate-400">Recon goldmine</div>
+      </div>
+    </div>
+
+    <!-- Filter & Search Toolbar -->
+    <div class="glass-panel p-4 rounded-xl border border-white/10 space-y-4">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Search programs, companies, domains (e.g. 'paypal', '*.tesla.com', 'api')..."
+            class="w-full bg-slate-900/90 border border-white/10 rounded-lg pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
+            oninput="handleSearch(this.value)"
+          >
+          <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- View switches & Count -->
+        <div class="flex items-center gap-2 justify-end">
+          <div class="flex bg-slate-900/90 border border-white/10 rounded-lg p-1">
+            <button id="view-cards-btn" onclick="setViewMode('cards')" class="px-2.5 py-1 rounded text-xs font-medium bg-sky-500 text-white" title="Card View">
+              <i class="fa-solid fa-grip"></i>
+            </button>
+            <button id="view-table-btn" onclick="setViewMode('table')" class="px-2.5 py-1 rounded text-xs font-medium text-slate-400 hover:text-white" title="Table View">
+              <i class="fa-solid fa-list"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters Row -->
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
+        <!-- Platform Tabs -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs text-slate-400 font-medium mr-1">Platform:</span>
+          <button onclick="setPlatform('all')" data-platform="all" class="platform-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500 text-white border border-sky-400/30">All</button>
+          <button onclick="setPlatform('hackerone')" data-platform="hackerone" class="platform-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white border border-white/10">HackerOne</button>
+          <button onclick="setPlatform('bugcrowd')" data-platform="bugcrowd" class="platform-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white border border-white/10">Bugcrowd</button>
+          <button onclick="setPlatform('intigriti')" data-platform="intigriti" class="platform-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white border border-white/10">Intigriti</button>
+          <button onclick="setPlatform('yeswehack')" data-platform="yeswehack" class="platform-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white border border-white/10">YesWeHack</button>
+          <button onclick="setPlatform('independent')" data-platform="independent" class="platform-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white border border-white/10 flex items-center gap-1">
+            <i class="fa-solid fa-globe text-purple-400 text-[10px]"></i> Independent / Self-Hosted
+          </button>
+        </div>
+
+        <div class="h-4 w-px bg-white/10 hidden sm:block"></div>
+
+        <!-- Industry / Domain Dropdown -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-400 font-medium">Domain:</span>
+          <select id="filter-industry" onchange="handleFilterChange()" class="bg-slate-900/90 border border-white/10 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500 font-medium">
+            <option value="all">🌐 All Industries / Domains</option>
+            <option value="Agriculture & Food">🌾 Agriculture & Food</option>
+            <option value="Finance & Banking">💳 Finance & Banking</option>
+            <option value="Crypto & Web3">🪙 Crypto & Web3</option>
+            <option value="Healthcare & Pharma">🏥 Healthcare & Pharma</option>
+            <option value="Government & Defense">🏛️ Government & Defense</option>
+            <option value="E-Commerce & Retail">🛒 E-Commerce & Retail</option>
+            <option value="Automotive & Logistics">🚗 Automotive & Logistics</option>
+            <option value="Technology & SaaS">💻 Technology & SaaS</option>
+            <option value="Telecommunications">📡 Telecommunications</option>
+            <option value="Media & Entertainment">🎮 Media & Entertainment</option>
+            <option value="Education & Research">🎓 Education & Research</option>
+            <option value="Energy & Utilities">⚡ Energy & Utilities</option>
+          </select>
+        </div>
+
+        <!-- Bounty Type Dropdown -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-400 font-medium">Bounty:</span>
+          <select id="filter-bounty" onchange="handleFilterChange()" class="bg-slate-900/90 border border-white/10 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="all">All Types</option>
+            <option value="paid">Cash Bounty Only</option>
+            <option value="vdp">VDP / Swag Only</option>
+          </select>
+        </div>
+
+        <!-- Target Type Dropdown -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-400 font-medium">Scope Type:</span>
+          <select id="filter-target-type" onchange="handleFilterChange()" class="bg-slate-900/90 border border-white/10 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="all">All Assets</option>
+            <option value="wildcard">Wildcard (*.domain)</option>
+            <option value="domain">Domain</option>
+            <option value="url">URL</option>
+            <option value="cidr">CIDR / IP</option>
+            <option value="android">Android App</option>
+            <option value="ios">iOS App</option>
+            <option value="source_code">Source Code</option>
+          </select>
+        </div>
+
+        <!-- Sort Dropdown -->
+        <div class="flex items-center gap-1.5 ml-auto">
+          <span class="text-xs text-slate-400 font-medium">Sort:</span>
+          <select id="sort-select" onchange="handleFilterChange()" class="bg-slate-900/90 border border-white/10 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="name_asc">Name (A → Z)</option>
+            <option value="name_desc">Name (Z → A)</option>
+            <option value="targets_desc">Most Scope Targets</option>
+            <option value="max_bounty_desc">Highest Max Bounty</option>
+            <option value="updated_desc">Recently Updated</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result summary row -->
+    <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+      <span id="results-count-text">Loading bounty programs...</span>
+      <span id="last-sync-time" class="hidden sm:inline text-slate-500"></span>
+    </div>
+
+    <!-- Programs Grid (Card view) -->
+    <div id="programs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <!-- Skeleton loader cards -->
+      <div class="glass-panel p-5 rounded-xl border border-white/10 animate-pulse space-y-3">
+        <div class="h-4 bg-slate-800 rounded w-1/3"></div>
+        <div class="h-6 bg-slate-800 rounded w-3/4"></div>
+        <div class="h-4 bg-slate-800 rounded w-1/2"></div>
+      </div>
+      <div class="glass-panel p-5 rounded-xl border border-white/10 animate-pulse space-y-3">
+        <div class="h-4 bg-slate-800 rounded w-1/3"></div>
+        <div class="h-6 bg-slate-800 rounded w-3/4"></div>
+        <div class="h-4 bg-slate-800 rounded w-1/2"></div>
+      </div>
+      <div class="glass-panel p-5 rounded-xl border border-white/10 animate-pulse space-y-3">
+        <div class="h-4 bg-slate-800 rounded w-1/3"></div>
+        <div class="h-6 bg-slate-800 rounded w-3/4"></div>
+        <div class="h-4 bg-slate-800 rounded w-1/2"></div>
+      </div>
+    </div>
+
+    <!-- Programs Table (Table view - hidden by default) -->
+    <div id="programs-table-container" class="hidden glass-panel rounded-xl border border-white/10 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-900/80 text-xs uppercase text-slate-400 border-b border-white/10">
+            <tr>
+              <th class="px-4 py-3">Platform</th>
+              <th class="px-4 py-3">Program Name</th>
+              <th class="px-4 py-3">Bounty / Reward</th>
+              <th class="px-4 py-3 text-center">In-Scope Assets</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="programs-table-body" class="divide-y divide-white/5">
+            <!-- Dynamic rows -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden glass-panel rounded-xl border border-white/10 p-12 text-center space-y-3">
+      <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto text-slate-400 text-xl">
+        <i class="fa-solid fa-ghost"></i>
+      </div>
+      <h3 class="text-base font-semibold text-white">No bug bounty programs found</h3>
+      <p class="text-xs text-slate-400 max-w-sm mx-auto">Try adjusting your search criteria, clearing filters, or trigger a fresh scrape.</p>
+      <button onclick="clearAllFilters()" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500 hover:bg-sky-400 text-white transition">
+        Reset All Filters
+      </button>
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination-container" class="flex items-center justify-between pt-4 border-t border-white/10">
+      <div class="text-xs text-slate-400">
+        Page <span id="current-page-num" class="font-bold text-white">1</span> of <span id="total-pages-num" class="font-bold text-white">1</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-prev-page" onclick="prevPage()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-white transition">
+          <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+        </button>
+        <button id="btn-next-page" onclick="nextPage()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-white transition">
+          Next <i class="fa-solid fa-chevron-right ml-1"></i>
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Scope & Targets Inspector Modal -->
+  <div id="scope-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-3xl rounded-2xl border border-white/20 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-white/10 flex items-start justify-between bg-slate-950/60">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span id="modal-platform-badge" class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider">HackerOne</span>
+            <span id="modal-industry-badge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-300 border border-white/10">Industry</span>
+            <span id="modal-bounty-badge" class="px-2 py-0.5 rounded text-[11px] font-bold">Paid Bounty</span>
+          </div>
+          <h2 id="modal-program-name" class="text-xl font-bold text-white">Program Name</h2>
+          <a id="modal-program-link" href="#" target="_blank" class="text-xs text-sky-400 hover:underline flex items-center gap-1">
+            <span>View official program page</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          </a>
+        </div>
+        <button onclick="closeScopeModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Scope Filter & Copy Toolbar -->
+      <div class="p-4 border-b border-white/10 bg-slate-900/60 flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-filter absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input
+            type="text"
+            id="modal-scope-search"
+            placeholder="Filter targets within this scope..."
+            class="w-full bg-slate-950 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            oninput="filterModalScope(this.value)"
+          >
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="copyAllModalTargets()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:bg-sky-500/30 transition flex items-center gap-1.5 active:scale-95">
+            <i class="fa-regular fa-copy"></i>
+            <span>Copy All In-Scope</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scope List Container -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-2" id="modal-targets-list">
+        <!-- Dynamic targets loaded here -->
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 border-t border-white/10 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
+        <span id="modal-targets-count">0 targets</span>
+        <button onclick="closeScopeModal()" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Dork & Harvester Modal -->
+  <div id="dork-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-3xl rounded-2xl border border-white/20 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-white/10 flex items-start justify-between bg-slate-950/70">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400 text-lg">
+            <i class="fa-solid fa-crosshairs"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <span>Google Dork & Independent Bounties Hub</span>
+              <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">RFC 9116</span>
+            </h2>
+            <p class="text-xs text-slate-400">Discover self-hosted company bug bounties across the open web</p>
+          </div>
+        </div>
+        <button onclick="closeDorkModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Live Probe Scanner Section -->
+      <div class="p-5 border-b border-white/10 bg-purple-950/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-bolt text-purple-400"></i> Instant Company Scanner (RFC 9116 security.txt)
+          </label>
+          <span class="text-[11px] text-slate-400">Scan any corporate domain</span>
+        </div>
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-globe absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <input
+              type="text"
+              id="probe-domain-input"
+              placeholder="e.g. stripe.com, shopify.com, cloudflare.com, github.com"
+              class="w-full bg-slate-950 border border-purple-500/30 rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-400 font-mono"
+              onkeydown="if(event.key === 'Enter') probeCompanyDomain()"
+            >
+          </div>
+          <button id="btn-probe" onclick="probeCompanyDomain()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-500/20 transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
+            <i id="probe-icon" class="fa-solid fa-magnifying-glass"></i>
+            <span>Scan & Ingest</span>
+          </button>
+        </div>
+        <div id="probe-result-box" class="hidden p-3 rounded-lg border text-xs"></div>
+      </div>
+
+      <!-- Curated Google Dorks List -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1.5">
+            <i class="fa-brands fa-google text-sky-400"></i> Elite Google Dorks for Bug Bounties
+          </h3>
+          <p class="text-xs text-slate-500">Run these dorks on Google to find corporate vulnerability disclosure policies and cash reward programs not listed on third-party platforms.</p>
+        </div>
+
+        <div id="dorks-preset-list" class="space-y-2.5">
+          <!-- Dynamic presets populated by JS -->
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 border-t border-white/10 bg-slate-950/70 flex items-center justify-between text-xs text-slate-400">
+        <span>Over 1,360+ independent programs already indexed</span>
+        <button onclick="closeDorkModal()" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white transition">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recon Export Modal -->
+  <div id="export-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-md rounded-2xl border border-white/20 bg-slate-900 shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-teal-500/20 border border-teal-500/30 text-teal-400 flex items-center justify-center">
+            <i class="fa-solid fa-file-export"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-white">Recon Scope Exporter</h3>
+            <p class="text-xs text-slate-400">Download formatted scope for your tools</p>
+          </div>
+        </div>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <!-- Platform select -->
+        <div class="space-y-1">
+          <label class="font-medium text-slate-300">Platform Scope:</label>
+          <select id="export-platform" class="w-full bg-slate-950 border border-white/10 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="all">All Platforms (Combined Database)</option>
+            <option value="independent">Independent / Self-Hosted Only</option>
+            <option value="hackerone">HackerOne Only</option>
+            <option value="bugcrowd">Bugcrowd Only</option>
+            <option value="intigriti">Intigriti Only</option>
+            <option value="yeswehack">YesWeHack Only</option>
+          </select>
+        </div>
+
+        <!-- Target type select -->
+        <div class="space-y-1">
+          <label class="font-medium text-slate-300">Target Asset Type:</label>
+          <select id="export-type" class="w-full bg-slate-950 border border-white/10 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="all">All In-Scope Assets</option>
+            <option value="wildcard">Wildcard Domains Only (*.domain.com)</option>
+            <option value="domain">Domains & Subdomains</option>
+            <option value="url">URLs (Web Apps)</option>
+            <option value="cidr">CIDR / IP Blocks</option>
+            <option value="android">Android Mobile Apps</option>
+            <option value="ios">iOS Mobile Apps</option>
+          </select>
+        </div>
+
+        <!-- Format select -->
+        <div class="space-y-1">
+          <label class="font-medium text-slate-300">File Format:</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-sky-500/40 bg-sky-500/10 cursor-pointer">
+              <input type="radio" name="export-format" value="txt" checked class="text-sky-500 focus:ring-0">
+              <span class="text-slate-200 font-medium">Text (.txt)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-white/10 bg-slate-800/40 cursor-pointer">
+              <input type="radio" name="export-format" value="json" class="text-sky-500 focus:ring-0">
+              <span class="text-slate-200 font-medium">JSON (.json)</span>
+            </label>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">
+            <i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> Text format exports 1 target per line, ready to pipe directly into <code>subfinder -dL</code>, <code>nuclei -l</code>, or <code>httpx -l</code>!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+        <button onclick="closeExportModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">
+          Cancel
+        </button>
+        <button onclick="downloadExport()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-teal-500 to-sky-500 hover:from-teal-400 hover:to-sky-400 text-white shadow-lg shadow-teal-500/20 flex items-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-download"></i>
+          <span>Download Scope File</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- App Script -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
